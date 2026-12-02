@@ -10,11 +10,11 @@ import (
 )
 
 func getMaxDistance3(s []string) int {
-	pattern := []string{"r", "v", "b", "g", "y", "o"}
+	pattern := []rune{'r', 'v', 'b', 'g', 'y', 'o'}
 	p := s[0] // program
-	m := map[string]int{}
+	m := map[rune]int{}
 	for i := 0; i < len(p); i++ {
-		m[string(p[i])] += 1
+		m[rune(p[i])] += 1
 	}
 	/*
 		a := m["r"] * 6
@@ -68,12 +68,12 @@ func getMaxDistance(s []string) int {
 }
 
 func getDistance(s []string) int {
-	pattern := []string{"r", "o", "y", "g", "b", "v"}
+	pattern := []rune{'r', 'o', 'y', 'g', 'b', 'v'}
 	j := 0    // current position
 	d := 0    // total distance
 	p := s[0] // program
 	for i := 0; i < len(p); i++ {
-		k := slices.Index(pattern, string(p[i]))
+		k := slices.Index(pattern, rune(p[i]))
 		if k > j {
 			d += k - j
 		} else {
