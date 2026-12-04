@@ -1,7 +1,7 @@
 package main
 
 import (
-	"advent2025/pkg/file"
+	"advent2026/pkg/file"
 	"fmt"
 	"path/filepath"
 	"sort"
