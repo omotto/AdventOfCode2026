@@ -1,4 +1,4 @@
-module advent2025
+module advent2026
 
 go 1.27.2
 
