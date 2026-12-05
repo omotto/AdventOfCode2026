@@ -26,6 +26,29 @@ func process(input int, s string) int {
 	return result
 }
 
+func getSumRecursive(currentValue int, buttons []string, distinct map[int]struct{}, depth int) int {
+	result := 0
+	if depth > 0 {
+		if _, ok := distinct[currentValue]; !ok {
+			distinct[currentValue] = struct{}{}
+			result += currentValue
+		}
+	}
+	if depth == 3 {
+		return result
+	}
+	for _, button := range buttons {
+		result += getSumRecursive(process(currentValue, button), buttons, distinct, depth+1)
+	}
+	return result
+}
+
+func getSumButtonsRecursive(s []string) int {
+	opts := strings.Split(s[0], " ")
+	visited := make(map[int]struct{})
+	return getSumRecursive(0, opts, visited, 0)
+}
+
 func getSumButtons(s []string) int {
 	result := 0
 	opts := strings.Split(s[0], " ")
@@ -75,6 +98,7 @@ func main() {
 	absPathName, _ := filepath.Abs("src/day05/input.txt")
 	output, _ := file.ReadInput(absPathName)
 
+	fmt.Println(getSumButtonsRecursive(output))
 	fmt.Println(getSumButtons(output))
 	fmt.Println(getSumButtons2(output))
 }
