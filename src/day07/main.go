@@ -134,10 +134,6 @@ func solveEquationSystem(instructions []string, goal string) (int, int, error) {
 	var pivotOrder []string
 	// generate equations from incoming instructions
 	for _, line := range instructions {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
 		parts := strings.Split(line, " is ")
 		name := parts[0]
 		tokens := strings.Fields(parts[1])
