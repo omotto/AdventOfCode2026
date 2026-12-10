@@ -2,9 +2,11 @@ package main
 
 import (
 	"advent2026/pkg/file"
+	"container/heap"
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 )
 
 type coord struct {
@@ -112,10 +114,204 @@ func getMinimumInstructionsProduct(lines []string) int {
 	return totalProduct
 }
 
+//--
+
+type item struct {
+	robots []int
+	g, f   int
+}
+
+type minHeap []item
+
+func (h minHeap) Len() int           { return len(h) }
+func (h minHeap) Less(i, j int) bool { return h[i].f < h[j].f }
+func (h minHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *minHeap) Push(x any)        { *h = append(*h, x.(item)) }
+func (h *minHeap) Pop() any {
+	old := *h
+	n := len(old)
+	it := old[n-1]
+	*h = old[:n-1]
+	return it
+}
+
+func solveBroadcastAStar(grid []string) int {
+	maxY, maxX := len(grid), len(grid[0])
+	size := maxY * maxX
+
+	walls := make([]bool, size)
+	shelters := make([]bool, size)
+	var startRobots []int
+	var shelterPositions []int
+
+	for y := 0; y < maxY; y++ {
+		for x := 0; x < maxX; x++ {
+			xy := y*maxX + x
+			switch grid[y][x] {
+			case '#':
+				walls[xy] = true
+			case 'S':
+				shelters[xy] = true
+				shelterPositions = append(shelterPositions, xy)
+			case '@':
+				startRobots = append(startRobots, xy)
+			}
+		}
+	}
+
+	slices.Sort(startRobots)
+	deltas := []int{-maxX, maxX, -1, 1}
+
+	// calculate minimumm distance from each node to the shelters (BFS inverso)
+	minDist := computeMinDist1D(size, walls, shelterPositions, deltas)
+	heuristic := func(robots []int) int {
+		maxD := 0
+		for _, pos := range robots {
+			if minDist[pos] > maxD {
+				maxD = minDist[pos]
+			}
+		}
+		return maxD
+	}
+
+	startKey := encodeState(startRobots)
+	bestG := map[string]int{startKey: 0}
+
+	pq := &minHeap{{robots: startRobots, g: 0, f: heuristic(startRobots)}}
+	heap.Init(pq)
+
+	occupied := make([]bool, size)
+
+	for pq.Len() > 0 {
+		curr := heap.Pop(pq).(item)
+		currKey := encodeState(curr.robots)
+
+		if curr.g > bestG[currKey] {
+			continue
+		}
+
+		if areAllRobotsInShelter(curr.robots, shelters) {
+			return curr.g
+		}
+
+		for _, delta := range deltas {
+			nextRobots := moveAll(curr.robots, delta, walls, occupied)
+			nextKey := encodeState(nextRobots)
+			nextG := curr.g + 1
+
+			if prevG, exists := bestG[nextKey]; !exists || nextG < prevG {
+				bestG[nextKey] = nextG
+				heap.Push(pq, item{
+					robots: nextRobots,
+					g:      nextG,
+					f:      nextG + heuristic(nextRobots),
+				})
+			}
+		}
+	}
+
+	return -1
+}
+
+func computeMinDist1D(size int, walls []bool, shelters []int, deltas []int) []int {
+	distances := make([]int, size)
+	for idx := 0; idx < size; idx++ {
+		distances[idx] = math.MaxInt32
+	}
+
+	queue := slices.Clone(shelters)
+	for _, s := range shelters {
+		distances[s] = 0
+	}
+
+	for len(queue) > 0 {
+		curr := queue[0]
+		queue = queue[1:]
+		for _, d := range deltas {
+			next := curr + d
+			if next >= 0 && next < size && !walls[next] && distances[next] > distances[curr]+1 {
+				distances[next] = distances[curr] + 1
+				queue = append(queue, next)
+			}
+		}
+	}
+	return distances
+}
+
+func moveAll(robots []int, delta int, walls, occupied []bool) []int {
+	next := slices.Clone(robots)
+
+	start, end, step := 0, len(next), 1
+	if delta > 0 {
+		start, end, step = len(next)-1, -1, -1
+	}
+
+	for _, pos := range next {
+		occupied[pos] = true
+	}
+
+	for i := start; i != end; i += step {
+		pos := next[i]
+		target := pos + delta
+		if !walls[target] && !occupied[target] {
+			occupied[pos] = false
+			next[i] = target
+			occupied[target] = true
+		}
+	}
+
+	for _, pos := range next {
+		occupied[pos] = false
+	}
+
+	slices.Sort(next)
+	return next
+}
+
+func encodeState(robots []int) string {
+	buf := make([]byte, len(robots)*2)
+	for i, pos := range robots {
+		buf[i*2] = byte(pos >> 8)
+		buf[i*2+1] = byte(pos)
+	}
+	return string(buf)
+}
+
+func areAllRobotsInShelter(robots []int, shelters []bool) bool {
+	for _, pos := range robots {
+		if !shelters[pos] {
+			return false
+		}
+	}
+	return true
+}
+
+func getMinimumInstructionsForAllProduct(lines []string) int {
+	var (
+		regions   [][]string
+		regionIdx = 0
+	)
+	regions = append(regions, make([]string, 0))
+	for _, line := range lines {
+		if len(line) == 0 {
+			regions = append(regions, make([]string, 0))
+			regionIdx++
+			continue
+		}
+		regions[regionIdx] = append(regions[regionIdx], line)
+	}
+	totalProduct := 1
+	for _, grid := range regions {
+		steps := solveBroadcastAStar(grid)
+		totalProduct *= steps
+	}
+	return totalProduct
+}
+
 func main() {
 	absPathName, _ := filepath.Abs("src/day10/input.txt")
 	output, _ := file.ReadInput(absPathName)
 
 	fmt.Println(getMinimumInstructionsProduct(output))
-	//fmt.Println(SolvePart2(output))
+	fmt.Println(getMinimumInstructionsForAllProduct(output))
 }
